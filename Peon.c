@@ -1,3 +1,31 @@
+/**
+ * @file Peon.c
+ * @brief Implementation of 3D chess piece mesh generation, update, and rendering.
+ *
+ * Despite the name "Peon" (Spanish: Pawn), this file provides the mesh
+ * construction, update, and rendering for ALL SIX chess piece types:
+ * Pawn, Rook (Torre), Bishop (Arfil), Queen (Reina), King (Rey), Knight (Caballero).
+ *
+ * Each piece is built as a SURFACE OF REVOLUTION — concentric rings of vertices
+ * at different heights and radii, connected by triangular facets into a MatrixMesh.
+ *
+ * Three construction patterns exist:
+ * 1. **Hardcoded** (Pawn, Rook, Bishop) — 6 rings with fixed hardcoded radii
+ * 2. **Data-driven** (Queen, King, Knight) — a "sculpture" matrix stores
+ *    (radius, height) pairs per layer, enabling complex profiles and animation
+ *
+ * Each piece type follows an init → update → render pattern:
+ * - init*(): Create the mesh once (called once at startup)
+ * - update*(): Reposition all vertices relative to a new board position (every frame)
+ * - render*(): Call update*(), then draw all facets via renderFacet() (every frame)
+ *
+ * Color scheme: white pieces use mod=0 (gray), black pieces use mod=1 (red).
+ *
+ * @see README.md § "File-by-File Explanation" → "Peon.h / Peon.c"
+ * @see README.md § "Developer Quick-Reference Dictionary" → "Function Index" → "Peon.c"
+ * @see README.md § "Architecture" (Peon depends on geometry, Matrix, Vector3D)
+ */
+
 #include <stdio.h>
 #include <math.h>
 #include <GL/glut.h>
@@ -13,6 +41,19 @@
 //           //
 ///////////////
 
+/**
+ * @brief Create a pawn mesh — 6 concentric rings, 10 facet rows.
+ *
+ * Ring profile (bottom to top):
+ * - Ring 0: base (z=0, radius=r)
+ * - Ring 1: lower stem (z=0.05, radius=0.7r)
+ * - Ring 2: narrow stem (z=0.05, radius=0.25r) — doubled ring at same height
+ * - Ring 3: bulge (z=0.15, radius=0.75r)
+ * - Ring 4: neck (z=0.25, radius=0.3r)
+ * - Ring 5: top tip (z=0.28, radius=0.01r)
+ *
+ * @see Peon.h
+ */
 struct Peon initPeon(int n, Vector3D c, double r, bool w) {
 	struct Peon p0 = {
 						position : c,
@@ -52,13 +93,17 @@ struct Peon initPeon(int n, Vector3D c, double r, bool w) {
 	return p0;
 }
 
+/**
+ * @brief Reposition all pawn vertices relative to a new board position.
+ * @see Peon.h
+ */
 void updatePawn(struct Peon * peon, Vector3D newPosition) {
 
 	for (peon->j = 0; peon->j < peon->numPartition + 1; peon->j++) {
 		peon->points.A[0][peon->j].x = (peon->radius) * cos(peon->j * (2 * M_PI) / peon->numPartition) + newPosition.x;
 		peon->points.A[0][peon->j].y = (peon->radius) * sin(peon->j * (2 * M_PI) / peon->numPartition) + newPosition.y;
 		peon->points.A[0][peon->j].z =  newPosition.z;
-		
+
 		peon->points.A[1][peon->j].x = 0.7*(peon->radius) * cos(peon->j * (2 * M_PI) / peon->numPartition) + newPosition.x;
 		peon->points.A[1][peon->j].y = 0.7*(peon->radius) * sin(peon->j * (2 * M_PI) / peon->numPartition) + newPosition.y;
 		peon->points.A[1][peon->j].z = newPosition.z + 0.05;
@@ -96,8 +141,17 @@ void updatePawn(struct Peon * peon, Vector3D newPosition) {
 	}
 }
 
+/**
+ * @brief Render the pawn mesh — update position, then draw all 10 facet rows.
+ *
+ * White pieces render with mod=0 (gray), black with mod=1 (red).
+ * Calls updatePawn() first, then iterates over all numPartition segments
+ * rendering each facet row.
+ *
+ * @see Peon.h
+ */
 void renderPawn(struct Peon peon, Vector3D position, struct rotationMats U) {
-	
+
 	updatePawn(&peon, position);
 	for (peon.j = 0; peon.j < peon.numPartition; peon.j++) {
 		if (peon.white == true) {
@@ -133,6 +187,14 @@ void renderPawn(struct Peon peon, Vector3D position, struct rotationMats U) {
 //           //
 ///////////////
 
+/**
+ * @brief Create a rook mesh — 6 rings, 10 facet rows.
+ *
+ * Ring profile: wide base, straight cylinder body, flared top.
+ * Taller than the pawn (up to z=0.55).
+ *
+ * @see Peon.h
+ */
 struct Peon initTorre(int n, Vector3D c, double r, bool w) {
 	struct Peon t0 = {
 						position : c,
@@ -172,13 +234,14 @@ struct Peon initTorre(int n, Vector3D c, double r, bool w) {
 	return t0;
 }
 
+/** @brief Reposition all rook vertices relative to a new board position. @see Peon.h */
 void updateTorre(struct Peon * torre, Vector3D newPosition) {
 
 	for (torre->j = 0; torre->j < torre->numPartition + 1; torre->j++) {
 		torre->points.A[0][torre->j].x = (torre->radius) * cos(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.x;
 		torre->points.A[0][torre->j].y = (torre->radius) * sin(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.y;
 		torre->points.A[0][torre->j].z =  newPosition.z;
-		
+
 		torre->points.A[1][torre->j].x = 0.5*(torre->radius) * cos(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.x;
 		torre->points.A[1][torre->j].y = 0.5*(torre->radius) * sin(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.y;
 		torre->points.A[1][torre->j].z = newPosition.z + 0.05;
@@ -216,8 +279,9 @@ void updateTorre(struct Peon * torre, Vector3D newPosition) {
 	}
 }
 
+/** @brief Render the rook mesh. @see Peon.h */
 void renderTorre(struct Peon torre, Vector3D position, struct rotationMats U) {
-	
+
 	updateTorre(&torre, position);
 	for (torre.j = 0; torre.j < torre.numPartition; torre.j++) {
 		if (torre.white == true) {
@@ -252,6 +316,14 @@ void renderTorre(struct Peon torre, Vector3D position, struct rotationMats U) {
 //             //
 /////////////////
 
+/**
+ * @brief Create a bishop mesh — 6 rings, 10 facet rows, offset layer 2.
+ *
+ * Distinctive feature: ring 2 has asymmetric radius (0.9r in X, 0.5r in Y)
+ * creating an elongated shape. Tallest of the hardcoded pieces (up to z=0.6).
+ *
+ * @see Peon.h
+ */
 struct Peon initArfil(int n, Vector3D c, double r, bool w) {
 	struct Peon t0 = {
 						position : c,
@@ -291,13 +363,14 @@ struct Peon initArfil(int n, Vector3D c, double r, bool w) {
 	return t0;
 }
 
+/** @brief Reposition all bishop vertices relative to a new board position. @see Peon.h */
 void updateArfil(struct Peon * torre, Vector3D newPosition) {
 
 	for (torre->j = 0; torre->j < torre->numPartition + 1; torre->j++) {
 		torre->points.A[0][torre->j].x = (torre->radius) * cos(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.x;
 		torre->points.A[0][torre->j].y = (torre->radius) * sin(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.y;
 		torre->points.A[0][torre->j].z =  newPosition.z;
-		
+
 		torre->points.A[1][torre->j].x = 0.5*(torre->radius) * cos(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.x;
 		torre->points.A[1][torre->j].y = 0.5*(torre->radius) * sin(torre->j * (2 * M_PI) / torre->numPartition) + newPosition.y;
 		torre->points.A[1][torre->j].z = newPosition.z + 0.05;
@@ -335,8 +408,9 @@ void updateArfil(struct Peon * torre, Vector3D newPosition) {
 	}
 }
 
+/** @brief Render the bishop mesh. @see Peon.h */
 void renderArfil(struct Peon torre, Vector3D position, struct rotationMats U) {
-	
+
 	updateArfil(&torre, position);
 	for (torre.j = 0; torre.j < torre.numPartition; torre.j++) {
 		if (torre.white == true) {
@@ -371,6 +445,15 @@ void renderArfil(struct Peon torre, Vector3D position, struct rotationMats U) {
 //             //
 /////////////////
 
+/**
+ * @brief Create a queen mesh — 12 rings, 18 facet rows, DATA-DRIVEN profile.
+ *
+ * Uses a sculpture matrix (12×2) storing (radius, height) for each layer.
+ * Layers 6-7 oscillate with sin(var) and layers 10-11 with cos(var),
+ * creating animated "breathing" of the crown section.
+ *
+ * @see Peon.h
+ */
 struct Peon initReina(int n, Vector3D c, double r, bool w) {
 	struct Peon t0 = {
 						position : c,
@@ -415,8 +498,17 @@ struct Peon initReina(int n, Vector3D c, double r, bool w) {
 	return t0;
 }
 
+/**
+ * @brief Compute one vertex for a queen layer using the sculpture data.
+ *
+ * Layers 6-7 oscillate with sin(var) for animated "breathing."
+ * Layers 10-11 oscillate with cos(var).
+ * Other layers use the sculpture radius directly.
+ *
+ * @see Peon.h
+ */
 void auxUpdatePleaseReina(int i, struct Peon * dude, double radio, double altura, Vector3D newPosition, double var) {
-	
+
 	if (i == 6 || i == 7) {
 			dude->points.A[i][dude->j].x = sin(var) * (dude->radius) * cos(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.x;
 			dude->points.A[i][dude->j].y = sin(var) * (dude->radius) * sin(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.y;
@@ -432,13 +524,21 @@ void auxUpdatePleaseReina(int i, struct Peon * dude, double radio, double altura
 			dude->points.A[i][dude->j].z = newPosition.z + altura;
 		}
 	}
-		
+
 }
 
+/**
+ * @brief Reposition all queen vertices using the data-driven sculpture profile.
+ *
+ * Iterates all 12 layers × (numPartition+1) vertices, calling auxUpdatePleaseReina()
+ * for each, then updates all 18 facet rows.
+ *
+ * @see Peon.h
+ */
 void updateReina(struct Peon * Reina, Vector3D newPosition, double var) {
 
 	for (Reina->j = 0; Reina->j < Reina->numPartition + 1; Reina->j++) {
-		for (Reina->i = 0; Reina->i < Reina->layers; Reina->i++) 
+		for (Reina->i = 0; Reina->i < Reina->layers; Reina->i++)
 			auxUpdatePleaseReina(Reina->i, Reina, Reina->sculpture.A[Reina->i][0], Reina->sculpture.A[Reina->i][1], newPosition, var);
 		}
 
@@ -470,8 +570,9 @@ void updateReina(struct Peon * Reina, Vector3D newPosition, double var) {
 	}
 }
 
+/** @brief Render the queen mesh with animation. @see Peon.h */
 void renderReina(struct Peon Reina, Vector3D position, struct rotationMats U, double var) {
-	
+
 	updateReina(&Reina, position, var);
 	for (Reina.j = 0; Reina.j < Reina.numPartition; Reina.j++) {
 		if (Reina.white == true) {
@@ -490,6 +591,15 @@ void renderReina(struct Peon Reina, Vector3D position, struct rotationMats U, do
 //             //
 /////////////////
 
+/**
+ * @brief Create a king mesh — 18 rings, 24 facet rows, DATA-DRIVEN profile.
+ *
+ * The tallest piece (up to z=1.05). Layer 4 oscillates with sin(var),
+ * layers 13-17 (the crown top) oscillate with cos(var), and all layers
+ * have a z-offset of 0.1*sin(var) for a floating animation.
+ *
+ * @see Peon.h
+ */
 struct Peon initRey(int n, Vector3D c, double r, bool w) {
 	struct Peon t0 = {
 						position : c,
@@ -540,8 +650,17 @@ struct Peon initRey(int n, Vector3D c, double r, bool w) {
 	return t0;
 }
 
+/**
+ * @brief Compute one vertex for a king layer using the sculpture data.
+ *
+ * Layer 4 oscillates with sin(var). Layers 13-17 (crown) oscillate with cos(var)
+ * for an animated "breathing" effect. All layers get a z-offset of 0.1*sin(var)
+ * for a subtle floating animation.
+ *
+ * @see Peon.h
+ */
 void auxUpdatePleaseRey(int i, struct Peon * dude, double radio, double altura, Vector3D newPosition, double var) {
-	
+
 	if (i == 4) {
 			dude->points.A[i][dude->j].x = sin(var) * (dude->radius) * cos(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.x;
 			dude->points.A[i][dude->j].y = sin(var) * (dude->radius) * sin(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.y;
@@ -559,10 +678,19 @@ void auxUpdatePleaseRey(int i, struct Peon * dude, double radio, double altura, 
 	}
 }
 
+/**
+ * @brief Reposition all king vertices using the data-driven sculpture profile.
+ *
+ * Iterates all 18 layers × (numPartition+1) vertices, then updates all 24 facet rows.
+ * Note: facet rows 10-11 (connecting layers 6-7) are commented out — the king
+ * mesh has a gap in the middle of the crown.
+ *
+ * @see Peon.h
+ */
 void updateRey(struct Peon * Rey, Vector3D newPosition, double var) {
 
 	for (Rey->j = 0; Rey->j < Rey->numPartition + 1; Rey->j++) {
-		for (Rey->i = 0; Rey->i < Rey->layers; Rey->i++) 
+		for (Rey->i = 0; Rey->i < Rey->layers; Rey->i++)
 			auxUpdatePleaseRey(Rey->i, Rey, Rey->sculpture.A[Rey->i][0], Rey->sculpture.A[Rey->i][1], newPosition, var);
 		}
 
@@ -603,8 +731,9 @@ void updateRey(struct Peon * Rey, Vector3D newPosition, double var) {
 	}
 }
 
+/** @brief Render the king mesh with animation. @see Peon.h */
 void renderRey(struct Peon Rey, Vector3D position, struct rotationMats U, double var) {
-	
+
 	updateRey(&Rey, position, var);
 	for (Rey.j = 0; Rey.j < Rey.numPartition; Rey.j++) {
 		if (Rey.white == true) {
@@ -623,6 +752,15 @@ void renderRey(struct Peon Rey, Vector3D position, struct rotationMats U, double
 //                //
 ////////////////////
 
+/**
+ * @brief Create a knight mesh — 10 rings, 16 facet rows, DATA-DRIVEN profile.
+ *
+ * Unique asymmetric shape with an oscillating offset in X and Y (0.1*cos(var)
+ * and 0.1*sin(var)) plus a Z oscillation of 0.1*sin(var)*cos(var).
+ * The knight is the most animated piece — it follows a small Lissajous-like path.
+ *
+ * @see Peon.h
+ */
 struct Peon initCaballero(int n, Vector3D c, double r, bool w) {
 	struct Peon t0 = {
 						position : c,
@@ -655,7 +793,7 @@ struct Peon initCaballero(int n, Vector3D c, double r, bool w) {
 	t0.sculpture.A[1][0] = 0.5; t0.sculpture.A[1][1] = 0.1;
 	t0.sculpture.A[2][0] = 0.3; t0.sculpture.A[2][1] = 0.15;
 	t0.sculpture.A[3][0] = 0.01; t0.sculpture.A[3][1] = 0.2;
-	
+
 	t0.sculpture.A[4][0] = 1.0; t0.sculpture.A[4][1] = 0.2;
 	t0.sculpture.A[5][0] = 1.0; t0.sculpture.A[5][1] = 0.3;
 	t0.sculpture.A[6][0] = 0.75; t0.sculpture.A[6][1] = 0.3;
@@ -668,17 +806,36 @@ struct Peon initCaballero(int n, Vector3D c, double r, bool w) {
 	return t0;
 }
 
+/**
+ * @brief Compute one vertex for a knight layer.
+ *
+ * All layers get the same animation treatment: an X offset of 0.1*cos(var),
+ * a Y offset of 0.1*sin(var), and a Z offset of 0.1*sin(var)*cos(var).
+ * This creates the knight's distinctive Lissajous-like wobble.
+ *
+ * @see Peon.h
+ */
 void auxUpdatePleaseCaballero(int i, struct Peon * dude, double radio, double altura, Vector3D newPosition, double var) {
-	
+
 			dude->points.A[i][dude->j].x = radio * (dude->radius) * cos(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.x + (0.1*cos(var));
 			dude->points.A[i][dude->j].y = radio * (dude->radius) * sin(dude->j * (2 * M_PI) / dude->numPartition) + newPosition.y + (0.1*sin(var));
 			dude->points.A[i][dude->j].z = newPosition.z + altura  + (0.1*sin(var) * cos(var));
 }
 
+/**
+ * @brief Reposition all knight vertices using the data-driven sculpture profile.
+ *
+ * Iterates all 10 layers × (numPartition+1) vertices, then updates all 16 facet rows.
+ * The knight mesh has a complex facet layout that includes a "branch" — facets 14-15
+ * connect the lower stem (layer 3) to the upper section (layer 7), simulating
+ * the knight's asymmetric head shape.
+ *
+ * @see Peon.h
+ */
 void updateCaballero(struct Peon * Caballero, Vector3D newPosition, double var) {
 
 	for (Caballero->j = 0; Caballero->j < Caballero->numPartition + 1; Caballero->j++) {
-		for (Caballero->i = 0; Caballero->i < Caballero->layers; Caballero->i++) 
+		for (Caballero->i = 0; Caballero->i < Caballero->layers; Caballero->i++)
 			auxUpdatePleaseCaballero(Caballero->i, Caballero, Caballero->sculpture.A[Caballero->i][0], Caballero->sculpture.A[Caballero->i][1], newPosition, var);
 		}
 
@@ -701,12 +858,13 @@ void updateCaballero(struct Peon * Caballero, Vector3D newPosition, double var) 
 		updateFacet(&Caballero->mesh.A[13][Caballero->j],Caballero->points.A[8][Caballero->j+1], Caballero->points.A[9][Caballero->j+1], Caballero->points.A[9][Caballero->j]);
 		updateFacet(&Caballero->mesh.A[14][Caballero->j],Caballero->points.A[3][Caballero->j], Caballero->points.A[3][Caballero->j+1], Caballero->points.A[7][Caballero->j]);
 		updateFacet(&Caballero->mesh.A[15][Caballero->j],Caballero->points.A[3][Caballero->j+1], Caballero->points.A[7][Caballero->j+1], Caballero->points.A[7][Caballero->j]);
-	
+
 	}
 }
 
+/** @brief Render the knight mesh with animation. @see Peon.h */
 void renderCaballero(struct Peon Caballero, Vector3D position, struct rotationMats U, double var) {
-	
+
 	updateCaballero(&Caballero, position, var);
 	for (Caballero.j = 0; Caballero.j < Caballero.numPartition; Caballero.j++) {
 		if (Caballero.white == true) {
